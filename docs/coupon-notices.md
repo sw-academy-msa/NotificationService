@@ -13,3 +13,7 @@ NOTIFICATION_COUPON_CONSUMER_ENABLED=false가 기본입니다. 새 토픽 stockd
 배포 순서: Infra 원본 토픽 및 DLT 준비, Notification 코드 배포와 AI 계정별 분석 동의 조회 API 배포, Account 권한, CouponService 준비 후 새 consumer를 켭니다. 기존 NOTIFICATION_WORKER_ENABLED와 Web Push 플래그 및 서비스 자격 증명도 필요합니다. 배포만으로 새 토픽 소비를 시작하지 않습니다.
 
 되돌리기: NOTIFICATION_COUPON_CONSUMER_ENABLED=false로 새 입력을 멈추고 AI_CAMPAIGN_MODE=OFF 및 캠페인 pause로 생산을 멈춥니다. 같은 플래그를 끄면 이미 저장된 광고 작업도 보류하고 마감이 지나면 건너뜁니다. 동의도 계속 확인합니다. 토픽, DLT, 알림함, 영속 작업을 삭제하지 않습니다. 코드 복구는 develop 머지 커밋 revert PR입니다. FE COUPON target 이동, 쿠폰함 및 실제 브라우저 Push E2E는 별도입니다.
+
+## 품절 유사 상품 공개 안내
+
+COUPON_SIMILAR_DROP과 CAMPAIGN_SIMILAR_DROP은 상품 승인 시 공개를 안내하며 판매 시작 전일 수 있습니다. 제목은 `(광고) 비슷한 한정판 새 상품`, 본문은 `품절로 놓친 상품과 비슷한 {상품명}이 공개됐어요.`입니다. COUPON 본문에만 기존 ` 전용 쿠폰을 확인해 보세요.`를 덧붙입니다. 광고 표시와 기존 수신 거부 안내 처리는 유지합니다. 다른 알림 문구와 저장된 옛 알림은 변경하지 않습니다.

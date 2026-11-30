@@ -31,8 +31,8 @@ public final class CouponNoticeText {
                 body = "여러 번 본 " + name + "이 얼마 남지 않았어요." + (coupon ? " 쿠폰도 준비했어요." : "");
             }
             case "SIMILAR_DROP" -> {
-                title = "비슷한 한정판 오픈";
-                body = "품절로 놓친 상품과 비슷한 " + name + "이 오픈했어요." + (coupon ? " 전용 쿠폰을 확인해 보세요." : "");
+                title = "비슷한 한정판 새 상품";
+                body = "품절로 놓친 상품과 비슷한 " + name + "이 공개됐어요." + (coupon ? " 전용 쿠폰을 확인해 보세요." : "");
             }
             case "SEARCH_MATCH" -> {
                 title = "찾던 상품이 등록됐어요";

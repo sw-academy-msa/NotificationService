@@ -13,7 +13,13 @@ public final class NotificationResponses {
     public record Message(
             UUID id,
             String type,
+            @io.swagger.v3.oas.annotations.media.Schema(
+                    description = "SIMILAR_DROP은 상품 승인 후 공개 안내이며 판매 시작 전일 수 있습니다. 기존 알림은 저장된 문구를 유지합니다.",
+                    example = "(광고) 비슷한 한정판 새 상품")
             String title,
+            @io.swagger.v3.oas.annotations.media.Schema(
+                    description = "SIMILAR_DROP 공개 안내 본문입니다. COUPON에만 기존 전용 쿠폰 안내를 덧붙입니다.",
+                    example = "품절로 놓친 상품과 비슷한 상품이 공개됐어요. 전용 쿠폰을 확인해 보세요.")
             String body,
             String targetType,
             UUID targetId,

@@ -361,6 +361,45 @@ class BusinessNoticeIntegrationTest extends NotificationDatabaseSupport {
         assertThat(response.body()).contains("2030.01.01 10:00", "한국 시간");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"COUPON", "CAMPAIGN"})
+    void similarDropStoresAndPushesPublicationCopy(String source) throws Exception {
+        service.subscribe(account, request("similar-" + source));
+        var old = inbox.save(InboxMessage.builder().id(UUID.randomUUID()).eventId(UUID.randomUUID())
+                .accountId(account).targetId(aggregate).targetType("PRODUCT")
+                .notificationType(source + "_SIMILAR_DROP")
+                .title("(광고) 비슷한 한정판 오픈")
+                .body("품절로 놓친 상품과 비슷한 상품이 오픈했어요.")
+                .createdAt(now.minusSeconds(60)).build());
+        String type = source + "_SIMILAR_DROP";
+        var event = BusinessNotice.builder()
+                .eventId(UUID.nameUUIDFromBytes((source + ":" + type + ":" + aggregate + ":1:" + account)
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .schemaVersion(1).type("BUSINESS_NOTIFICATION").source(source)
+                .accountId(account).notificationType(type).aggregateId(aggregate).aggregateVersion(1)
+                .targetType("PRODUCT").targetId(aggregate).deadline(now.plusSeconds(3600))
+                .occurredAt(now).build();
+        when(eligibility.campaignContent(any()))
+                .thenAnswer(inv -> CouponNoticeText.content(inv.getArgument(0), "상품", "신발", 3));
+        store.acceptBusiness(event);
+        for (int i = 0; i < 5; i++) worker.runNext();
+        String expected = "품절로 놓친 상품과 비슷한 상품이 공개됐어요."
+                + (source.equals("COUPON") ? " 전용 쿠폰을 확인해 보세요." : "");
+        var messages = service.list(account, 0, 20).content().stream()
+                .filter(m -> !m.id().equals(old.getId())).toList();
+        assertThat(messages).hasSize(1);
+        assertThat(service.get(account, old.getId()).title()).isEqualTo("(광고) 비슷한 한정판 오픈");
+        assertThat(service.get(account, old.getId()).body())
+                .isEqualTo("품절로 놓친 상품과 비슷한 상품이 오픈했어요.");
+        assertThat(messages.getFirst().title()).isEqualTo("(광고) 비슷한 한정판 새 상품");
+        assertThat(messages.getFirst().body()).isEqualTo(expected);
+        var payload = org.mockito.ArgumentCaptor.forClass(byte[].class);
+        verify(sender).send(any(), payload.capture(), anyInt(), anyString());
+        assertThat(mapper.readTree(payload.getValue()).path("title").asText())
+                .isEqualTo(messages.getFirst().title());
+        assertThat(mapper.readTree(payload.getValue()).path("body").asText()).isEqualTo(expected);
+    }
+
     BusinessNotice coupon() {
         String type = "COUPON_EXPIRING";
         UUID id =
