@@ -13,7 +13,9 @@ public final class NotificationResponses {
     public record Message(
             UUID id,
             String type,
+            @io.swagger.v3.oas.annotations.media.Schema(description = "SIMILAR_DROP은 상품 승인 후 공개 안내이며 판매 시작 전일 수 있습니다. 제목은 (광고) 비슷한 한정판 새 상품, 본문은 품절로 놓친 상품과 비슷한 {상품명}이 공개됐어요.입니다. COUPON은 기존 쿠폰 안내를 덧붙이며 과거 알림은 저장된 문구를 유지합니다.")
             String title,
+            @io.swagger.v3.oas.annotations.media.Schema(description = "SIMILAR_DROP은 상품 승인 후 공개 안내이며 판매 시작 전일 수 있습니다. 제목은 (광고) 비슷한 한정판 새 상품, 본문은 품절로 놓친 상품과 비슷한 {상품명}이 공개됐어요.입니다. COUPON은 기존 쿠폰 안내를 덧붙이며 과거 알림은 저장된 문구를 유지합니다.")
             String body,
             String targetType,
             UUID targetId,
