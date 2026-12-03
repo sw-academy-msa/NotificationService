@@ -68,7 +68,7 @@ public class BusinessNoticePolicyImpl implements BusinessNoticePolicy {
                                     || inquiryTarget(event, "ORDER");
                     // 상품 알림 신청자에게 보내는 알림입니다. 푸시 기한(deadline)이 반드시 있어야 합니다.
                     case "PRODUCT_ALERT" ->
-                            Set.of("SALE_STARTING", "PRICE_DROPPED", "STOCK_LOW")
+                            Set.of("SALE_STARTING", "SALE_STARTED", "PRICE_DROPPED", "STOCK_LOW")
                                             .contains(event.notificationType())
                                     && "PRODUCT".equals(event.targetType())
                                     && event.deadline() != null;
@@ -239,8 +239,12 @@ public class BusinessNoticePolicyImpl implements BusinessNoticePolicy {
                 body = "판매자가 배송 완료를 등록했습니다. 주문 내역을 확인해 주세요.";
             }
             case "SALE_STARTING" -> {
-                title = "판매 시작 10분 전";
-                body = "알림을 신청한 상품의 선착순 판매가 곧 시작됩니다.";
+                title = "10분도 안 남았어요!";
+                body = "알림을 신청한 상품의 선착순 판매가 곧 시작돼요.";
+            }
+            case "SALE_STARTED" -> {
+                title = "판매 시작";
+                body = "알림을 신청한 상품의 선착순 판매가 시작되었습니다.";
             }
             case "PRICE_DROPPED" -> {
                 title = "관심 상품 가격 인하";

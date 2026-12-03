@@ -24,6 +24,8 @@ import java.util.*;
 @Transactional
 public class ProductAlertServiceImpl implements ProductAlertService {
     static final Duration START_LEAD = Duration.ofMinutes(10);
+    // 재시작이나 배치 지연으로 늦어도 시작 뒤 이 시간 안이면 '판매 시작' 알림을 한 번 보냅니다. 더 늦으면 보내지 않습니다.
+    static final Duration STARTED_GRACE = Duration.ofMinutes(30);
     static final int MAX_SUBSCRIPTIONS = 200;
     static final int START_BATCH = 50;
     static final Duration SUBSCRIPTION_RETENTION = Duration.ofDays(1);
@@ -143,6 +145,20 @@ public class ProductAlertServiceImpl implements ProductAlertService {
         for (var target : due) {
             target.markStartNoticed();
             notify(target, "SALE_STARTING", target.getStartsAt());
+        }
+        return due.size();
+    }
+
+    public int dispatchStarted() {
+        Instant now = clock.instant();
+        var due = targets.dueStarted(now, now.minus(STARTED_GRACE), START_BATCH);
+        for (var target : due) {
+            target.markStartedNoticed();
+            Instant late = target.getStartsAt().plus(STARTED_GRACE);
+            notify(
+                    target,
+                    "SALE_STARTED",
+                    target.getEndsAt().isBefore(late) ? target.getEndsAt() : late);
         }
         return due.size();
     }

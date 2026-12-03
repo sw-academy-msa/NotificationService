@@ -44,6 +44,7 @@ class ProductAlertIntegrationTest extends NotificationDatabaseSupport {
     @MockitoBean JwtDecoder decoder;
     Instant now = Instant.parse("2030-01-01T00:00:00Z");
     Instant startsAt = now.plus(Duration.ofHours(1));
+    Duration saleLength = Duration.ofHours(3);
     UUID buyer, seller, product;
 
     @BeforeEach
@@ -77,7 +78,7 @@ class ProductAlertIntegrationTest extends NotificationDatabaseSupport {
                                         "name", "합성 상품",
                                         "price", price,
                                         "startsAt", startsAt,
-                                        "endsAt", startsAt.plus(Duration.ofHours(3)),
+                                        "endsAt", startsAt.plus(saleLength),
                                         "options",
                                                 List.of(
                                                         Map.of(
@@ -239,6 +240,105 @@ class ProductAlertIntegrationTest extends NotificationDatabaseSupport {
         assertThat(alerts.dispatchStarts()).isEqualTo(1);
         alerts.subscribe(buyer, product);
         assertThat(delivered()).containsExactly("SALE_STARTING");
+    }
+
+    @Test
+    // 10분 전 알림과 별개로 판매 시작 시각에 '판매 시작' 알림을 각각 한 번씩 보냅니다.
+    void saleStartedAlertIsSentAtStartOnceSeparatelyFromTenMinuteNotice() {
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        when(clock.instant()).thenReturn(startsAt.minus(Duration.ofMinutes(10)));
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(alerts.dispatchStarts()).isEqualTo(1);
+        assertThat(delivered()).containsExactly("SALE_STARTING");
+        when(clock.instant()).thenReturn(startsAt.minusSeconds(1));
+        assertThat(alerts.dispatchStarted()).isZero();
+        when(clock.instant()).thenReturn(startsAt);
+        assertThat(alerts.dispatchStarts()).isZero();
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(delivered()).containsExactlyInAnyOrder("SALE_STARTING", "SALE_STARTED");
+        var started =
+                service.list(buyer, 0, 20).content().stream()
+                        .filter(m -> "SALE_STARTED".equals(m.type()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(started.title()).isEqualTo("판매 시작");
+        assertThat(started.targetType()).isEqualTo("PRODUCT");
+        var starting =
+                service.list(buyer, 0, 20).content().stream()
+                        .filter(m -> "SALE_STARTING".equals(m.type()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(starting.title()).isEqualTo("10분도 안 남았어요!");
+        assertThat(started.targetId()).isEqualTo(product);
+    }
+
+    @Test
+    // 배치가 늦게 돌거나 재시작 후 다시 돌아도, 재신청이나 다른 상품 변경이 있어도 시작 알림은 한 번만 만듭니다.
+    void delayedOrRepeatedStartedDispatchCreatesOnlyOneNotice() {
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        when(clock.instant()).thenReturn(startsAt.plus(Duration.ofMinutes(20)));
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        assertThat(alerts.dispatchStarted()).isZero();
+        alerts.unsubscribe(buyer, product);
+        alerts.subscribe(buyer, product);
+        // 가격만 바뀐 새 버전은 판매 일정이 같으므로 시작 알림을 다시 만들지 않습니다.
+        publish(2, 9000, 10, 0, 0);
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(delivered()).containsExactly("SALE_STARTED");
+        assertThat(work.findAll().stream().filter(w -> "NOTICE_INTENT".equals(w.getKind())))
+                .hasSize(1);
+    }
+
+    @Test
+    // 시작 뒤 허용 시간이 지나도록 배치가 돌지 못했으면 지난 시작 알림을 뒤늦게 보내지 않습니다.
+    void startedNoticeIsNotSentLongAfterStart() {
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        when(clock.instant()).thenReturn(startsAt.plus(Duration.ofMinutes(31)));
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(delivered()).isEmpty();
+    }
+
+    @Test
+    // 신청을 취소한 구매자와 이미 끝난 판매에는 시작 알림을 보내지 않습니다.
+    void cancelledSubscriptionAndEndedSaleGetNoStartedNotice() {
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        UUID cancelled = UUID.randomUUID();
+        alerts.subscribe(cancelled, product);
+        alerts.unsubscribe(cancelled, product);
+        when(clock.instant()).thenReturn(startsAt);
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        // 알림을 만든 뒤 발송 전에 취소해도 알림함과 푸시에 넣지 않습니다.
+        alerts.unsubscribe(buyer, product);
+        assertThat(delivered()).isEmpty();
+        assertThat(service.list(cancelled, 0, 20).content()).isEmpty();
+
+        product = UUID.randomUUID();
+        saleLength = Duration.ofMinutes(5);
+        when(clock.instant()).thenReturn(now);
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        when(clock.instant()).thenReturn(startsAt.plus(Duration.ofMinutes(6)));
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(delivered()).isEmpty();
+    }
+
+    @Test
+    // 판매 시작 시각이 바뀌면 바뀐 시각에 맞춰 시작 알림을 다시 판단합니다.
+    void rescheduledSaleGetsStartedNoticeAtNewStartOnly() {
+        publish(1, 10000, 10, 0, 0);
+        alerts.subscribe(buyer, product);
+        startsAt = startsAt.plus(Duration.ofHours(1));
+        publish(2, 10000, 10, 0, 0);
+        when(clock.instant()).thenReturn(startsAt.minus(Duration.ofHours(1)));
+        assertThat(alerts.dispatchStarted()).isZero();
+        when(clock.instant()).thenReturn(startsAt);
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        assertThat(delivered()).containsExactly("SALE_STARTED");
     }
 
     @Test
