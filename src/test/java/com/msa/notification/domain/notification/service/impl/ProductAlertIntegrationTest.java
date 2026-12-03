@@ -293,6 +293,28 @@ class ProductAlertIntegrationTest extends NotificationDatabaseSupport {
     }
 
     @Test
+    // 시작 뒤 신청한 구매자는 배치가 신청 전에 돌든 뒤에 돌든 시작 알림을 받지 않습니다.
+    void subscriptionAfterStartGetsNoStartedNoticeRegardlessOfBatchTiming() {
+        publish(1, 10000, 10, 0, 0);
+        when(clock.instant()).thenReturn(startsAt.plus(Duration.ofMinutes(5)));
+        alerts.subscribe(buyer, product);
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        UUID later = UUID.randomUUID();
+        alerts.subscribe(later, product);
+        assertThat(alerts.dispatchStarted()).isZero();
+        assertThat(delivered()).isEmpty();
+        assertThat(service.list(later, 0, 20).content()).isEmpty();
+        // 시작 시각에 신청한 구매자는 대상입니다.
+        product = UUID.randomUUID();
+        when(clock.instant()).thenReturn(now);
+        publish(1, 10000, 10, 0, 0);
+        when(clock.instant()).thenReturn(startsAt);
+        alerts.subscribe(buyer, product);
+        assertThat(alerts.dispatchStarted()).isEqualTo(1);
+        assertThat(delivered()).containsExactly("SALE_STARTED");
+    }
+
+    @Test
     // 시작 뒤 허용 시간이 지나도록 배치가 돌지 못했으면 지난 시작 알림을 뒤늦게 보내지 않습니다.
     void startedNoticeIsNotSentLongAfterStart() {
         publish(1, 10000, 10, 0, 0);

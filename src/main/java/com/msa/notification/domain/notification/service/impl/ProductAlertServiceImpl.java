@@ -155,10 +155,13 @@ public class ProductAlertServiceImpl implements ProductAlertService {
         for (var target : due) {
             target.markStartedNoticed();
             Instant late = target.getStartsAt().plus(STARTED_GRACE);
-            notify(
-                    target,
-                    "SALE_STARTED",
-                    target.getEndsAt().isBefore(late) ? target.getEndsAt() : late);
+            Instant deadline = target.getEndsAt().isBefore(late) ? target.getEndsAt() : late;
+            // 대상은 시작 시각까지 신청한 사람으로 고정해, 배치가 언제 돌든 같은 신청에 같은 결과를 냅니다.
+            // 시작 뒤 신청은 10분 전 알림처럼 지난 시작 알림을 받지 않습니다.
+            for (var subscription : subscriptions.findByProductId(target.getProductId())) {
+                if (subscription.getCreatedAt().isAfter(target.getStartsAt())) continue;
+                notifySubscriber(target, "SALE_STARTED", deadline, subscription.getAccountId());
+            }
         }
         return due.size();
     }
