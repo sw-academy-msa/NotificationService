@@ -34,6 +34,9 @@ public class ProductAlertTarget {
     private boolean startNoticed;
 
     @Column(nullable = false)
+    private boolean startedNoticed;
+
+    @Column(nullable = false)
     private boolean lowStockNoticed;
 
     @Column(nullable = false)
@@ -49,7 +52,10 @@ public class ProductAlertTarget {
 
     /** 판매 시각이 바뀌면 바뀐 일정 기준으로 시작 알림을 다시 보낼 수 있게 합니다. */
     public void apply(long version, long price, Instant startsAt, Instant endsAt, Instant now) {
-        if (!startsAt.equals(this.startsAt)) startNoticed = false;
+        if (!startsAt.equals(this.startsAt)) {
+            startNoticed = false;
+            startedNoticed = false;
+        }
         this.version = version;
         this.price = price;
         this.startsAt = startsAt;
@@ -59,6 +65,10 @@ public class ProductAlertTarget {
 
     public void markStartNoticed() {
         startNoticed = true;
+    }
+
+    public void markStartedNoticed() {
+        startedNoticed = true;
     }
 
     public void markLowStockNoticed() {

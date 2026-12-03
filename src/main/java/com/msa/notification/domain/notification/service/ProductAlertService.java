@@ -22,6 +22,9 @@ public interface ProductAlertService {
     /** 판매 시작 10분 전에 들어온 상품의 시작 알림을 한 묶음(최대 50개) 만듭니다. 만든 상품 수를 반환합니다. */
     int dispatchStarts();
 
+    /** 판매 시작 시각이 된 상품의 '판매 시작' 알림을 한 묶음(최대 50개) 만듭니다. 만든 상품 수를 반환합니다. */
+    int dispatchStarted();
+
     /** 판매가 끝나고 하루 지난 상품의 신청을, 30일 지난 상품의 상태를 지웁니다. 지운 신청 수를 반환합니다. */
     int cleanup();
 }
